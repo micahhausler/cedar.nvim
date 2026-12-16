@@ -1,6 +1,6 @@
 # cedar.nvim
 
-Neovim support for [Cedar](https://www.cedarpolicy.com/) policies and schemas: highlighting, plus diagnostics, hover, completion, go to definition, symbols, folding, and formatting from Cedar's own [language server](https://github.com/cedar-policy/cedar/tree/main/cedar-language-server).
+A Neovim plugin for [Cedar](https://www.cedarpolicy.com/) policies and schemas. Includes syntax highlighting, diagnostics, hover, completion, go to definition, symbols, folding, and formatting from Cedar's own [language server](https://github.com/cedar-policy/cedar/tree/main/cedar-language-server).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/inline-errors-dark.png">
@@ -9,11 +9,15 @@ Neovim support for [Cedar](https://www.cedarpolicy.com/) policies and schemas: h
 
 ## Install
 
-The plugin needs Neovim 0.12 and `cedar-language-server` on `$PATH`.
-The server isn't on crates.io, so Cargo builds it from a Cedar release tag:
+The plugin requires Neovim 0.12 and `cedar-language-server` on `$PATH`.
+The server isn't on crates.io, so use Cargo to build it from a release tag:
 
 ```sh
-cargo install --locked --git https://github.com/cedar-policy/cedar --tag v4.16.0 cedar-language-server
+cargo install \
+    --locked \
+    --git https://github.com/cedar-policy/cedar \
+    --tag v4.16.0 \
+    cedar-language-server
 ```
 
 Then add the plugin to `init.lua`:
@@ -22,8 +26,6 @@ Then add the plugin to `init.lua`:
 vim.pack.add({ 'https://github.com/micahhausler/cedar.nvim' })
 vim.lsp.enable('cedar')
 ```
-
-Highlighting works without the server.
 
 ## Commands
 
