@@ -1,0 +1,18 @@
+{
+  "App": {
+    "entityTypes": {
+      "User": {
+        "shape": {
+          "type": "Record",
+          "attributes": { "admin": { "type": "Boolean" } }
+        }
+      },
+      "Doc": {}
+    },
+    "actions": {
+      "view": {
+        "appliesTo": { "principalTypes": ["User"], "resourceTypes": ["Doc"] }
+      }
+    }
+  }
+}

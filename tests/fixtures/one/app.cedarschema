@@ -1,0 +1,19 @@
+namespace App {
+  type Address = { "zip code": String, type?: Long };
+
+  @doc("a person")
+  entity User in [Group] {
+    name: String,
+    admin: Bool,
+    address: Address,
+  } tags Set<String>;
+  entity Group;
+  entity Status enum ["on", "off"];
+  entity Doc { owner: User };
+
+  action view, "edit doc" appliesTo {
+    principal: User,
+    resource: Doc,
+    context: { ip: ipaddr, mfa?: Bool }
+  };
+}

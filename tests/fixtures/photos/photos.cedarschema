@@ -1,0 +1,31 @@
+namespace Photos {
+  type Location = { city: String, "postal code"?: String };
+
+  entity Role enum ["viewer", "editor"];
+  entity Team in [Team];
+  entity User in [Team] {
+    role: Role,
+    birthday: datetime,
+    trust: decimal,
+    home?: Location,
+  };
+  entity Album in [Album] { owner: User, private: Bool };
+  entity Photo in [Album] {
+    owner: User,
+    taken: datetime,
+    sizeKb: Long,
+    labels: Set<String>,
+  } tags String;
+
+  action read;
+  action viewPhoto in [read] appliesTo {
+    principal: [User],
+    resource: Photo,
+    context: { ip: ipaddr, now: datetime, session: { age: duration, mfa?: Bool } },
+  };
+  action "delete photo" appliesTo {
+    principal: User,
+    resource: Photo,
+    context: { confirmed: Bool },
+  };
+}

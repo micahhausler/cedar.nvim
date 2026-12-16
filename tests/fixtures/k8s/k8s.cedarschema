@@ -1,0 +1,162 @@
+// A small cut of a generated Kubernetes schema.
+namespace meta {
+  type V1ObjectMeta = {
+    "annotations"?: StringToStringMap,
+    "labels"?: StringToStringMap,
+    "name"?: __cedar::String,
+    "namespace"?: __cedar::String,
+    "generation"?: __cedar::Long,
+    "finalizers"?: Set<__cedar::String>
+  };
+
+  entity StringToStringMap = {
+    "keys": Set<__cedar::String>
+  } tags __cedar::String;
+
+  entity StringToStringSetMap = {
+    "keys": Set<__cedar::String>
+  } tags Set<__cedar::String>;
+}
+
+@apiGroup("")
+namespace core {
+  type VersionedConfigMap = {
+    "apiVersion": __cedar::String,
+    "kind": __cedar::String,
+    "metadata": meta::V1ObjectMeta,
+    "v1"?: V1ConfigMap
+  };
+
+  type VersionedPod = {
+    "apiVersion": __cedar::String,
+    "kind": __cedar::String,
+    "metadata": meta::V1ObjectMeta,
+    "v1"?: V1Pod
+  };
+
+  type VersionedSecret = {
+    "apiVersion": __cedar::String,
+    "kind": __cedar::String,
+    "metadata": meta::V1ObjectMeta,
+    "v1"?: V1Secret
+  };
+
+  entity V1ConfigMap = {
+    "data"?: meta::StringToStringMap,
+    "immutable"?: __cedar::Bool
+  };
+
+  entity V1Pod = {
+    "spec"?: V1PodSpec
+  };
+
+  entity V1PodSpec = {
+    "hostNetwork"?: __cedar::Bool,
+    "nodeName"?: __cedar::String,
+    "serviceAccountName"?: __cedar::String
+  };
+
+  entity V1Secret = {
+    "immutable"?: __cedar::Bool,
+    "type"?: __cedar::String
+  };
+
+  @kind("ConfigMap")
+  entity configmaps = {
+    "apiGroup": __cedar::String,
+    "name": __cedar::String,
+    "namespace": k8s::Namespace,
+    "request"?: VersionedConfigMap,
+    "resourceCombined": __cedar::String,
+    "stored"?: VersionedConfigMap
+  };
+
+  @kind("Pod")
+  entity pods = {
+    "apiGroup": __cedar::String,
+    "name": __cedar::String,
+    "namespace": k8s::Namespace,
+    "request"?: VersionedPod,
+    "resourceCombined": __cedar::String,
+    "stored"?: VersionedPod
+  };
+
+  @kind("PodExecOptions")
+  entity pods_exec = {
+    "apiGroup": __cedar::String,
+    "name": __cedar::String,
+    "namespace": k8s::Namespace,
+    "resourceCombined": __cedar::String
+  };
+
+  @kind("Secret")
+  entity secrets = {
+    "apiGroup": __cedar::String,
+    "name": __cedar::String,
+    "namespace": k8s::Namespace,
+    "request"?: VersionedSecret,
+    "resourceCombined": __cedar::String,
+    "stored"?: VersionedSecret
+  };
+}
+
+namespace k8s {
+  entity Namespace = {
+    "metadata": meta::V1ObjectMeta,
+    "name": __cedar::String
+  };
+
+  entity Resource = {
+    "apiGroup": __cedar::String,
+    "name": __cedar::String,
+    "namespace"?: k8s::Namespace,
+    "resourceCombined": __cedar::String
+  };
+
+  entity ServiceAccount = {
+    "extra": meta::StringToStringSetMap,
+    "groups": Set<__cedar::String>,
+    "name": __cedar::String,
+    "namespace": k8s::Namespace,
+    "username": __cedar::String
+  };
+
+  entity UnauthenticatedUser;
+
+  entity User = {
+    "extra": meta::StringToStringSetMap,
+    "groups": Set<__cedar::String>,
+    "uid"?: __cedar::String,
+    "username": __cedar::String
+  };
+
+  action "*" appliesTo {
+    principal: [k8s::User, k8s::UnauthenticatedUser, k8s::ServiceAccount],
+    resource: [k8s::Resource],
+    context: {}
+  };
+
+  action "connect" in [k8s::Action::"*"] appliesTo {
+    principal: [k8s::User, k8s::ServiceAccount],
+    resource: [k8s::Resource, core::pods_exec],
+    context: {}
+  };
+
+  action "create", "update", "patch", "delete", "get", "list", "watch" in [k8s::Action::"*"] appliesTo {
+    principal: [k8s::User, k8s::ServiceAccount],
+    resource: [k8s::Resource, core::configmaps, core::pods, core::secrets],
+    context: {}
+  };
+}
+
+namespace k8s::nonresource {
+  entity NonResourceURL = {
+    "path": __cedar::String
+  };
+
+  action "get" appliesTo {
+    principal: [k8s::User, k8s::UnauthenticatedUser, k8s::ServiceAccount],
+    resource: [k8s::nonresource::NonResourceURL],
+    context: {}
+  };
+}
