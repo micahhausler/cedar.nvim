@@ -1,0 +1,53 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:
+  # keep in step with the README's install command
+  CEDAR_TAG: v4.16.0
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest supported release and the latest one
+        nvim: [v0.12.7, stable]
+    steps:
+      - uses: actions/checkout@v7
+      # stable moves between releases, so only a tagged release is cached
+      - name: Cache Neovim
+        if: matrix.nvim != 'stable'
+        id: nvim
+        uses: actions/cache@v6
+        with:
+          path: ~/nvim-linux-x86_64
+          key: nvim-${{ runner.os }}-${{ runner.arch }}-${{ matrix.nvim }}
+      - name: Download Neovim
+        if: steps.nvim.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/nvim.tar.gz" "https://github.com/neovim/neovim/releases/download/${{ matrix.nvim }}/nvim-linux-x86_64.tar.gz"
+          tar -xzf "$RUNNER_TEMP/nvim.tar.gz" -C ~
+      - run: echo "$HOME/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Cache cedar-language-server
+        id: server
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/cedar-language-server
+          key: cedar-language-server-${{ runner.os }}-${{ runner.arch }}-${{ env.CEDAR_TAG }}
+      - name: Build cedar-language-server
+        if: steps.server.outputs.cache-hit != 'true'
+        run: cargo install --locked --git https://github.com/cedar-policy/cedar --tag "$CEDAR_TAG" cedar-language-server
+      - run: nvim --version
+      - run: nvim --clean --headless -l tests/run.lua
+
+  # A required check with one name, whatever the matrix holds.
+  ok:
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test.result }}" = success

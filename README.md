@@ -2,6 +2,11 @@
 
 Neovim support for [Cedar](https://www.cedarpolicy.com/) policies and schemas: highlighting, plus diagnostics, hover, completion, go to definition, symbols, folding, and formatting from Cedar's own [language server](https://github.com/cedar-policy/cedar/tree/main/cedar-language-server).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/inline-errors-dark.png">
+  <img alt="A Cedar policy in Neovim, with an error explained below the line it's on and a tip in the statusline" src="docs/img/inline-errors-light.png" width="796">
+</picture>
+
 ## Install
 
 The plugin needs Neovim 0.12 and `cedar-language-server` on `$PATH`.
