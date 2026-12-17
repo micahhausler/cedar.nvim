@@ -29,6 +29,7 @@ Recheck them when the tag changes.
 - The server writes `./logs` into its working directory, so `lsp/cedar.lua` starts it in Neovim's state directory.
 - It advertises rename but doesn't implement it.
 - It formats policies only, and returns nothing for a policy with a syntax error.
+- Its policy formatter indents by four spaces whatever the client asks for. Schemas are formatted by `lua/cedar/schema_format.lua`, which follows `cedar-policy-core/src/validator/cedar_schema/grammar.lalrpop` and indents by two, as Cedar's schema printer does.
 - It offers fixes only for misspelled entity types and action names. Those diagnostics carry `data`, which is how the `gra` tip decides to appear.
 - Errors name a policy by its position (`policy0`), even when it has an `@id`.
 

@@ -261,6 +261,9 @@ check('tip for an error with no fix', (function()
 end)(), cedar.tips(0))
 open('one/app.cedarschema')
 check('tip for a schema', cedar.tips(0)[1]:find('CedarTranslate') ~= nil, cedar.tips(0))
+check('tip to format a schema', vim.iter(cedar.tips(0)):any(function(t)
+  return t:find('CedarFormat') ~= nil
+end), cedar.tips(0))
 open('plain.json')
 check('no tip outside Cedar files', cedar.tip() == '')
 
@@ -289,9 +292,110 @@ end
 local changed, msg, text
 changed, msg = format('one/policies/syntax.cedar')
 check('CedarFormat reports a syntax error', not changed and msg:find('syntax error') ~= nil, msg)
-changed, msg = format('one/app.cedarschema')
-check('CedarFormat refuses a schema', not changed and msg:find('only has a formatter') ~= nil, msg)
+changed, msg = format('json/app.cedarschema.json')
+check('CedarFormat refuses a JSON schema', not changed and msg:find('only .cedar and .cedarschema', 1, true) ~= nil, msg)
 changed, _, text = format('k8s/policies/guardrails.cedar')
 check('CedarFormat formats a policy and keeps comments', changed and table.concat(text, '\n'):find('// forbid (', 1, true) ~= nil, text)
+
+local schema_format = require('cedar.schema_format')
+local function fixture(path)
+  return table.concat(vim.fn.readfile(vim.fs.joinpath(repo, 'tests/fixtures', path)), '\n')
+end
+local messy, formatted = fixture('format/messy.cedarschema'), fixture('format/formatted.cedarschema')
+local out = schema_format.format(messy)
+check('schema formatter gives the expected layout', out ~= nil and table.concat(out, '\n') == formatted, out)
+check('schema formatter changes nothing on a second pass', vim.deep_equal(schema_format.format(formatted), out))
+check('schema formatter moves only whitespace', messy:gsub('%s', '') == formatted:gsub('%s', ''))
+check('schema formatter keeps comments', vim.iter(messy:gmatch('//[^\n]*')):all(function(c)
+  return formatted:find(vim.trim(c), 1, true) ~= nil
+end))
+check('schema formatter reads CRLF line endings', vim.deep_equal(schema_format.format((messy:gsub('\n', '\r\n'))), out))
+for _, path in ipairs({ 'k8s/k8s.cedarschema', 'many/a.cedarschema', 'many/b.cedarschema' }) do
+  local src = fixture(path)
+  check('schema formatter leaves ' .. path .. ' alone', table.concat(schema_format.format(src) or {}, '\n') == src)
+end
+for _, src in ipairs({
+  'entity A\nentity B;',
+  'entity A;\n\nentity # B;',
+  'entity A;\nentity B { a: "x };',
+  'entity A = B;',
+  'entity A enum [];',
+  'external entity A {};',
+  'external entity A enum ["a"];',
+  'namespace N {\nentity A;\n',
+  'action a in [];',
+  'action a in [App::Action];',
+  'action a appliesTo {};',
+  'action a appliesTo { principal: A, resource: A, context: Set<Long> };',
+  'external action a appliesTo { principal: A, resource: A };',
+}) do
+  local lines, line = schema_format.format(src)
+  check('schema formatter refuses ' .. vim.inspect(src), lines == nil and type(line) == 'number', { lines, line })
+end
+
+local long, why = ('C'):rep(62), ('why '):rep(20) .. 'not'
+for name, case in vim.spairs({
+  ['keeps a list that ends at column 79'] = { 'entity A in [B, ' .. long .. '];', 'entity A in [B, ' .. long .. '];' },
+  ['breaks a list that ends at column 80'] = { 'entity A in [B, C' .. long .. '];', 'entity A in [\n  B,\n  C' .. long .. '\n];' },
+  ['measures a list after a comment by itself'] = { 'action a in // ' .. why .. '\n[b, c];', 'action a in // ' .. why .. '\n  [b, c];' },
+  ['drops a blank line before a bracket'] = { 'entity A enum ["a",\n\n];', 'entity A enum [\n  "a",\n];' },
+  ['trims the end of a comment'] = { 'entity A; // a \t \n', 'entity A; // a' },
+}) do
+  local got = table.concat(schema_format.format(case[1]) or {}, '\n')
+  check('schema formatter ' .. name, got == case[2], got)
+end
+
+-- a file the server has just opened, so the JSON can only come from its text
+local function schema_json(path)
+  vim.cmd.edit(path)
+  local b = vim.api.nvim_get_current_buf()
+  local json
+  -- vim.wait's own limit doesn't end a loop that calls request_sync
+  local deadline = vim.uv.hrtime() + 5e9
+  vim.wait(5000, function()
+    local c = vim.lsp.get_clients({ bufnr = b, name = 'cedar' })[1]
+    local res = c and c:request_sync('workspace/executeCommand', {
+      command = 'cedar.transformSchema',
+      arguments = { { schema_uri = vim.uri_from_bufnr(b) } },
+    }, 1000, b)
+    json = res and res.result and vim.json.decode(res.result.text)
+    return json ~= nil or vim.uv.hrtime() > deadline
+  end, 50)
+  return json
+end
+local tmp = vim.fn.tempname() .. '.cedarschema'
+vim.fn.writefile(out or {}, tmp)
+local want = schema_json(vim.fs.joinpath(repo, 'tests/fixtures/format/messy.cedarschema'))
+check('formatted schema means the same to Cedar', want ~= nil and vim.deep_equal(schema_json(tmp), want))
+
+-- the formatted fixture with a line to change, one to add, and one to drop
+local edited = vim.split(formatted, '\n')
+table.remove(edited, vim.fn.index(edited, 'namespace Empty {}'))
+edited[vim.fn.index(edited, '  entity Group;') + 1] = 'entity   Group;'
+table.insert(edited, 5, '')
+local tmp2 = vim.fn.tempname() .. '.cedarschema'
+vim.fn.writefile(edited, tmp2)
+vim.cmd.edit(tmp2)
+vim.fn.search('entity Color')
+vim.cmd('normal! ma')
+vim.fn.search('entity   Group')
+vim.cmd('normal! mb')
+vim.fn.search('last in the namespace')
+messages = {}
+vim.cmd.CedarFormat()
+check('CedarFormat formats a schema', table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n') == formatted and #messages == 0, messages)
+check('CedarFormat keeps the cursor on its line', vim.api.nvim_get_current_line():find('last in the namespace') ~= nil, vim.api.nvim_get_current_line())
+check('CedarFormat keeps marks', vim.fn.getline("'a"):find('entity Color') ~= nil, vim.fn.getline("'a"))
+check('CedarFormat keeps marks on lines it changes', vim.fn.getline("'b"):find('entity Group') ~= nil, vim.fn.getline("'b"))
+vim.cmd('silent write')
+vim.cmd.CedarFormat()
+check('CedarFormat leaves a formatted schema unmodified', not vim.bo.modified and #messages == 0, messages)
+vim.cmd('silent undo')
+check('CedarFormat undoes in one step', vim.deep_equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), edited))
+vim.api.nvim_buf_set_lines(0, 1, 2, false, { 'entity Top' })
+messages = {}
+vim.cmd.CedarFormat()
+check('CedarFormat reports a schema syntax error', vim.api.nvim_buf_get_lines(0, 1, 2, false)[1] == 'entity Top' and (messages[1] or ''):find('syntax error on line 3', 1, true) ~= nil, messages)
+vim.cmd('bwipeout!')
 
 os.exit(failed == 0 and 0 or 1)

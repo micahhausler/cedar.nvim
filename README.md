@@ -31,8 +31,14 @@ vim.lsp.enable('cedar')
 
 | Command | Effect |
 | --- | --- |
-| `:CedarFormat` | Formats the policy file; Cedar has no schema formatter |
+| `:CedarFormat` | Formats the policy or `.cedarschema` file |
 | `:CedarTranslate` | Shows the current schema in its other format, Cedar or JSON |
+
+Cedar's formatter covers policies only, so the plugin formats `.cedarschema` files itself, with or without the language server.
+The schema formatter changes only whitespace, with two-space indents and one attribute per line.
+A bracketed list of several entries goes one per line when the list itself would pass 80 columns.
+Comments stay where they are, and a single blank line between declarations or attributes is kept.
+`vim.lsp.buf.format()` formats policies only.
 
 ## Schemas
 

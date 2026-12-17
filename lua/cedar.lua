@@ -284,6 +284,7 @@ function M.tips(buf)
       'Try `:CedarTranslate` to see this schema as JSON',
       'Try `' .. definition .. '` to go to the definition',
       'Try `gO` to list types and actions',
+      'Try `:CedarFormat` to format this file',
     }
   elseif is_schema(name) then
     return { 'Try `:CedarTranslate` to see this schema in Cedar syntax' }
@@ -340,11 +341,37 @@ function M.pick_schema(buf)
   end)
 end
 
---- Format a policy with Cedar's formatter.
+-- replaces only the lines that differ, so the cursor and marks stay put
+local function set_lines(buf, new)
+  local old = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local hunks = vim.text.diff(table.concat(old, '\n') .. '\n', table.concat(new, '\n') .. '\n', { result_type = 'indices' })
+  for i = #hunks, 1, -1 do
+    local a, an, b, bn = unpack(hunks[i])
+    local first, same = an == 0 and a or a - 1, math.min(an, bn)
+    vim.api.nvim_buf_set_lines(buf, first + same, first + an, false, vim.list_slice(new, b + same, b + bn - 1))
+    -- nvim_buf_set_lines deletes the marks on lines it replaces
+    for k = 0, same - 1 do
+      vim.api.nvim_buf_set_text(buf, first + k, 0, first + k, #old[first + k + 1], { new[b + k] })
+    end
+  end
+end
+
+local function format_schema(buf)
+  local lines, line = require('cedar.schema_format').format(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n'))
+  if not lines then
+    return notify(('fix the syntax error on line %d before formatting'):format(line), vim.log.levels.WARN)
+  end
+  set_lines(buf, lines)
+end
+
+--- Format a policy with Cedar's formatter, or a schema with the plugin's own.
 function M.format(buf)
   buf = resolve(buf)
-  if not vim.endswith(vim.api.nvim_buf_get_name(buf), '.cedar') then
-    return notify('Cedar only has a formatter for policies', vim.log.levels.WARN)
+  local name = vim.api.nvim_buf_get_name(buf)
+  if vim.endswith(name, '.cedarschema') then
+    return format_schema(buf)
+  elseif not vim.endswith(name, '.cedar') then
+    return notify('only .cedar and .cedarschema files can be formatted', vim.log.levels.WARN)
   end
   local client = get_client(buf)
   if not client then
