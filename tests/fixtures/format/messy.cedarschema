@@ -1,0 +1,46 @@
+
+
+// File comment, with a café in it.
+entity   Top;
+@doc("braces { } and  two  spaces")
+namespace App{ // trailing on a brace
+
+type Address={street:String,"zip code"?:String,};
+    // An owned comment,  with  two spaces and { a brace.
+@doc("a \"person\"") @internal
+entity User,Robot in [Group]={
+@doc("shown")
+name:String, // trailing on an attribute
+"naïve key":Long,
+
+
+address?:Address, nested:{deep:Set<{"a":Long}>}, empty:{}
+// last in the record
+} tags Set<String>;
+entity Group; entity Doc{owner:User};
+
+
+
+entity Color enum ["red","green",];
+action read,"write all" in [App::Action::"all", other] appliesTo{principal:[User,Robot],resource:Doc,context:{ip:ipaddr,}};
+action all,other;
+external entity  Partner,Vendor in[Group];
+external action sync in App::Action::"all";
+action ping appliesTo{
+
+// after a blank line
+principal:User,resource:Doc
+
+}attributes{ };
+action "alpha","bravo","charlie","delta","echo","foxtrot","golf" in [App::Action::"all"] appliesTo{principal:User,resource:Doc};
+action many appliesTo { principal: [AlphaService, BravoService, CharlieService, DeltaService, EchoService], resource: [
+// picked by hand
+Doc] };
+entity AlphaService, BravoService, CharlieService, DeltaService, EchoService;
+// last in the namespace
+}
+namespace Empty{}
+namespace Next { entity Item // trailing mid-declaration
+
+in [App::User]; }
+// end of file

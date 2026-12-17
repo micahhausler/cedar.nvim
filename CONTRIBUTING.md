@@ -6,8 +6,8 @@ For anything larger than a bug fix, open an issue first to agree on the design.
 
 ## What belongs here
 
-The plugin covers what Neovim needs and the language server can't provide: filetypes, highlighting, choosing a schema, commands, and how errors are shown.
-Parsing, validation, completion, and formatting belong in [cedar-language-server](https://github.com/cedar-policy/cedar/tree/main/cedar-language-server), and a bug in one of those should be reported there.
+The plugin covers what Neovim needs and the language server can't provide: filetypes, highlighting, choosing a schema, commands, how errors are shown, and formatting `.cedarschema` files, which Cedar has no formatter for.
+Parsing, validation, completion, and policy formatting belong in [cedar-language-server](https://github.com/cedar-policy/cedar/tree/main/cedar-language-server), and a bug in one of those should be reported there.
 An error that `cedar validate` also reports comes from Cedar, not from this plugin.
 
 ## Build and test
@@ -36,6 +36,7 @@ The `--clean` flag matters when the plugin is also installed, because the instal
 - `plugin/cedar.lua` registers filetypes and commands.
 - `lsp/cedar.lua` is the language server config that `vim.lsp.enable('cedar')` loads.
 - `lua/cedar.lua` holds the logic behind the commands and options.
+- `lua/cedar/schema_format.lua` formats `.cedarschema` text and uses nothing else from the plugin.
 - `syntax/` and `ftplugin/` hold highlighting and comment settings for `cedar` and `cedarschema` files.
 - `tests/run.lua` runs every check against a real server and the files in `tests/fixtures/`.
 
@@ -49,7 +50,8 @@ The `--clean` flag matters when the plugin is also installed, because the instal
 
 ## Fixtures
 
-Each directory in `tests/fixtures/` is one schema with policies that use it.
+Each directory in `tests/fixtures/`, apart from `format/`, is one schema with policies that use it.
+`format/` holds `messy.cedarschema` and `formatted.cedarschema`, the text `:CedarFormat` turns it into.
 The tests open every file in `k8s/policies/` and `photos/policies/` and expect no errors, so a new valid policy needs no test code.
 A file in an `invalid/` directory needs an entry in `tests/run.lua` with part of the error it should produce.
 The CLI confirms what Cedar itself says about a fixture:

@@ -17,4 +17,4 @@ end, { desc = 'Show the Cedar schema in its other format (Cedar or JSON)' })
 
 vim.api.nvim_create_user_command('CedarFormat', function()
   require('cedar').format(0)
-end, { desc = 'Format the Cedar policy file' })
+end, { desc = 'Format the Cedar policy or schema file' })
