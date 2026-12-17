@@ -23,9 +23,13 @@ cargo install \
 Then add the plugin to `init.lua`:
 
 ```lua
-vim.pack.add({ 'https://github.com/micahhausler/cedar.nvim' })
+vim.pack.add({
+  { src = 'https://github.com/micahhausler/cedar.nvim', version = vim.version.range('1') },
+})
 vim.lsp.enable('cedar')
 ```
+
+This installs the latest 1.x release; leave out `version` to follow `main`.
 
 ## Commands
 
