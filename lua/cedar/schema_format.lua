@@ -380,10 +380,7 @@ function P:namespace()
     self.depth = self.depth + 1
     self:item_end()
     self.opened = true
-    while not self:is('}') do
-      self:annotations()
-      self:declaration()
-    end
+    self:declarations('}')
     self:flush_comments()
     self.depth = self.depth - 1
     self:take()
@@ -392,18 +389,36 @@ function P:namespace()
   self.want_blank = true
 end
 
+--- Declarations up to `close`, with blank lines around multi-line ones and between kinds.
+function P:declarations(close)
+  local last_kind, last_long
+  while not self:is(close) do
+    local start = self.lines[1] == '' and 1 or #self.lines + 1
+    self:annotations()
+    local kind = self.toks[self:is('external') and self.i + 1 or self.i].text
+    if close == '' and kind == 'namespace' then
+      self:namespace()
+    else
+      self:declaration()
+    end
+    local first, blank = start, false
+    while self.lines[first] == '' or self.lines[first]:find('^%s*//') do
+      blank = blank or self.lines[first] == ''
+      first = first + 1
+    end
+    local long = first < #self.lines
+    if last_kind and not blank and (long or last_long or kind ~= last_kind) then
+      table.insert(self.lines, start, '')
+    end
+    last_kind, last_long = kind, long
+  end
+end
+
 --- Format schema text. Returns its lines, or nil and the line of the first syntax error.
 function M.format(src)
   local ok, res = pcall(function()
     local p = setmetatable({ toks = lex(src), i = 1, lines = { '' }, depth = 0 }, P)
-    while p.toks[p.i].kind ~= 'eof' do
-      p:annotations()
-      if p:is('namespace') then
-        p:namespace()
-      else
-        p:declaration()
-      end
-    end
+    p:declarations('')
     p:flush_comments()
     return vim.split(table.concat(p.lines, '\n'), '\n')
   end)

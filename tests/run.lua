@@ -339,6 +339,13 @@ for name, case in vim.spairs({
   ['breaks a list that ends at column 80'] = { 'entity A in [B, C' .. long .. '];', 'entity A in [\n  B,\n  C' .. long .. '\n];' },
   ['measures a list after a comment by itself'] = { 'action a in // ' .. why .. '\n[b, c];', 'action a in // ' .. why .. '\n  [b, c];' },
   ['drops a blank line before a bracket'] = { 'entity A enum ["a",\n\n];', 'entity A enum [\n  "a",\n];' },
+  ['keeps one-liners together'] = { 'entity A; entity B;\n// c\nentity C;', 'entity A;\nentity B;\n// c\nentity C;' },
+  ['separates kinds'] = { 'type T = Long; entity A; action a;', 'type T = Long;\n\nentity A;\n\naction a;' },
+  ['puts blank lines around a long declaration'] = {
+    'entity A; // a\n// b\nentity B { b: Long }; entity C;',
+    'entity A; // a\n\n// b\nentity B {\n  b: Long\n};\n\nentity C;',
+  },
+  ['adds no second blank line by a comment'] = { 'entity A;\n// a\n\naction a;', 'entity A;\n// a\n\naction a;' },
   ['trims the end of a comment'] = { 'entity A; // a \t \n', 'entity A; // a' },
 }) do
   local got = table.concat(schema_format.format(case[1]) or {}, '\n')
@@ -372,7 +379,7 @@ check('formatted schema means the same to Cedar', want ~= nil and vim.deep_equal
 local edited = vim.split(formatted, '\n')
 table.remove(edited, vim.fn.index(edited, 'namespace Empty {}'))
 edited[vim.fn.index(edited, '  entity Group;') + 1] = 'entity   Group;'
-table.insert(edited, 5, '')
+table.insert(edited, 6, '')
 local tmp2 = vim.fn.tempname() .. '.cedarschema'
 vim.fn.writefile(edited, tmp2)
 vim.cmd.edit(tmp2)
@@ -395,7 +402,7 @@ check('CedarFormat undoes in one step', vim.deep_equal(vim.api.nvim_buf_get_line
 vim.api.nvim_buf_set_lines(0, 1, 2, false, { 'entity Top' })
 messages = {}
 vim.cmd.CedarFormat()
-check('CedarFormat reports a schema syntax error', vim.api.nvim_buf_get_lines(0, 1, 2, false)[1] == 'entity Top' and (messages[1] or ''):find('syntax error on line 3', 1, true) ~= nil, messages)
+check('CedarFormat reports a schema syntax error', vim.api.nvim_buf_get_lines(0, 1, 2, false)[1] == 'entity Top' and (messages[1] or ''):find('syntax error on line 4', 1, true) ~= nil, messages)
 vim.cmd('bwipeout!')
 
 os.exit(failed == 0 and 0 or 1)
